@@ -1,6 +1,7 @@
 import { defineTool, type Extension, type GenerationHooks, type HookRegistration } from "@earendil-works/pi-durable";
 import { oneOf, obj } from "@earendil-works/pi-schema";
 import { replyLanguageHook, topicSection, type LangSource, type TopicSource } from "../socrates";
+import { SOCRATES_MODE_KIND } from "@socrates/contract";
 import {
   SET_MODE_TOOL_NAME,
   SOCRATIC_MODES,
@@ -26,8 +27,15 @@ export function createSetModeTool(langOf: LangSource) {
   return defineTool({
     ...SET_MODE_TOOL,
     replay: "safe",
-    async execute(args, _api, _context) {
+    async execute(args, api, context) {
       const lang = await langOf();
+      const entry = { kind: SOCRATES_MODE_KIND, data: { mode: args.mode } };
+      const handle = await api.conversation(api.conversationId, context);
+      if (handle) {
+        await api.commit(async (tx) => {
+          await handle.admit(tx, { type: "write", entry });
+        }, context);
+      }
       return { output: [{ type: "text" as const, text: modeSkillReply(args.mode, lang) }] };
     },
   });
